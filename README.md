@@ -5,7 +5,9 @@
 [![Docs.rs](https://docs.rs/fuzzies/badge.svg)](https://docs.rs/fuzzies)
 [![Crates.io](https://img.shields.io/crates/l/fuzzies)](https://github.com/Isvane/fuzzies/blob/main/LICENSE)
 
-More information about this crate can be found in the [crate documentation](https://docs.rs/fuzzies). 
+A fast, memory-mapped fuzzy search and spell-checking dictionary, backed by immutable Finite State Transducers (FSTs). Built for low-latency lookups with support for edit distance, transpositions, prefix matching, lexicographical range bounds, and multithreaded batch queries.
+
+More information about this crate can be found in the [crate documentation](https://docs.rs/fuzzies).
 
 ---
 
@@ -19,7 +21,9 @@ _See the [Node.js README](bindings/node/README.md) for Node-specific APIs and it
 
 ---
 
-## Example
+## Examples
+
+### Rust
 
 ```rust, no_run
 use fuzzies::{Dictionary, DictionaryError};
@@ -86,13 +90,11 @@ let words = vec!["apple", "banana", "cherry"];
 let dict = Dictionary::from_iterator(words)?;
 ```
 
-_See [examples](examples/) for more._
+_See [Examples](examples/) for more._
 
 ---
 
 ## 🎈 Performance
-
-Single-thread benchmarks pinned to `CPU 3` (ASLR disabled, real-time priority). Batch benchmarks run across all available CPU cores.
 
 | Operation | Time | Throughput |
 | --- | --- | --- |
