@@ -4,13 +4,16 @@ env:
   DEBUG: napi:*
   APP_NAME: fuzzies-node
   MACOSX_DEPLOYMENT_TARGET: '10.13'
-  CARGO_INCREMENTAL: '1'
+  CARGO_INCREMENTAL: '0'
+  RUSTUP_USE_CURL: '1'
+  RUSTUP_MAX_RETRIES: '10'
+  CARGO_NET_RETRY: '10'
 
 defaults:
   run:
     working-directory: bindings/node
 
-'on':
+on:
   push:
     branches:
       - main
@@ -22,15 +25,24 @@ defaults:
       - '**/*.gitignore'
       - .editorconfig
       - docs/**
-  pull_request: null
+  pull_request:
+    branches:
+      - main
+    paths-ignore:
+      - '**/*.md'
+      - LICENSE
+      - '**/*.gitignore'
+      - .editorconfig
+      - docs/**
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   release-please:
     name: Release Please
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -55,10 +67,13 @@ jobs:
           node-version: 24
       - name: Setup bun
         uses: oven-sh/setup-bun@v2
-      - name: Install
+      - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: bindings/node
       - name: Install dependencies
         run: bun install
       - name: Oxlint
@@ -77,8 +92,8 @@ jobs:
             target: x86_64-apple-darwin
             build: bun run build --target x86_64-apple-darwin
           - host: windows-latest
-            build: bun run build --target x86_64-pc-windows-msvc
             target: x86_64-pc-windows-msvc
+            build: bun run build --target x86_64-pc-windows-msvc
           - host: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             build: bun run build --target x86_64-unknown-linux-gnu --use-napi-cross
@@ -98,37 +113,15 @@ jobs:
           node-version: 24
       - name: Setup bun
         uses: oven-sh/setup-bun@v2
-      - name: Install
+      - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: stable
           targets: ${{ matrix.settings.target }}
-      - name: Cache cargo
-        uses: actions/cache@v6
+      - uses: Swatinem/rust-cache@v2
         with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            ~/.napi-rs
-            .cargo-cache
-            target/
-          key: ${{ matrix.settings.target }}-cargo-${{ matrix.settings.host }}
-      - uses: mlugg/setup-zig@v2
-        if: ${{ contains(matrix.settings.target, 'musl') }}
-        with:
-          version: 0.13.0
-      - name: Install cargo-zigbuild
-        uses: taiki-e/install-action@v2
-        if: ${{ contains(matrix.settings.target, 'musl') }}
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        with:
-          tool: cargo-zigbuild
-      - name: Setup toolchain
-        run: ${{ matrix.settings.setup }}
-        if: ${{ matrix.settings.setup }}
-        shell: bash
+          workspaces: bindings/node
+          key: ${{ matrix.settings.target }}
       - name: Install dependencies
         run: bun install
       - name: Build
@@ -157,9 +150,6 @@ jobs:
           - host: macos-latest
             target: aarch64-apple-darwin
             architecture: arm64
-          - host: macos-latest
-            target: x86_64-apple-darwin
-            architecture: x64
         node:
           - '22'
           - '24'
@@ -181,9 +171,8 @@ jobs:
         with:
           name: bindings-${{ matrix.settings.target }}
           path: bindings/node
-      - name: List packages
-        run: ls -R .
-        shell: bash
+      - name: Test bindings
+        run: npm run test
 
   test-linux-binding:
     name: Test ${{ matrix.target }} - node@${{ matrix.node }}
@@ -259,6 +248,7 @@ jobs:
 
   publish:
       name: Publish
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.release-please.outputs.release_created == 'true'
       runs-on: ubuntu-latest
       permissions:
         contents: write
@@ -268,7 +258,6 @@ jobs:
         - lint
         - test-macOS-windows-binding
         - test-linux-binding
-      if: ${{ needs.release-please.outputs.release_created == 'true' }}
       steps:
         - uses: actions/checkout@v7
         - name: Setup node
