@@ -25,6 +25,15 @@ on:
       - '**/*.gitignore'
       - .editorconfig
       - docs/**
+  pull_request:
+    branches:
+      - main
+    paths-ignore:
+      - '**/*.md'
+      - LICENSE
+      - '**/*.gitignore'
+      - .editorconfig
+      - docs/**
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -33,6 +42,7 @@ concurrency:
 jobs:
   release-please:
     name: Release Please
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -238,6 +248,7 @@ jobs:
 
   publish:
       name: Publish
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.release-please.outputs.release_created == 'true'
       runs-on: ubuntu-latest
       permissions:
         contents: write
@@ -247,7 +258,6 @@ jobs:
         - lint
         - test-macOS-windows-binding
         - test-linux-binding
-      if: ${{ needs.release-please.outputs.release_created == 'true' }}
       steps:
         - uses: actions/checkout@v7
         - name: Setup node
