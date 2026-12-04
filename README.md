@@ -17,7 +17,7 @@ More information about this crate can be found in the [crate documentation](http
 cargo add fuzzies
 ```
 
-_See the [Node.js README](bindings/node/README.md) for Node-specific APIs and its usage details._
+_See the [Node.js README](https://github.com/Isvane/fuzzies/blob/main/bindings/node/README.md) for Node-specific APIs and its usage details._
 
 ---
 
@@ -129,11 +129,17 @@ fn main() -> Result<(), DictionaryError> {
 }
 ```
 
-_See [Examples](examples/) for more._
+_See [Examples](https://github.com/Isvane/fuzzies/tree/main/examples) for more._
 
 ---
 
 ## 🎈 Performance
+
+### Setup
+
+- **Dataset**: Real English words from `assets/words.fst` (50,000 words used for construction and query sampling).
+- **Hardware**: Intel i5-10300H laptop CPU.
+- **Environment**: Single-thread benchmarks pinned to `CPU 3` (ASLR disabled, real-time priority). Batch benchmarks run across all available CPU cores.
 
 | Operation | Time | Throughput |
 | --- | --- | --- |
@@ -143,7 +149,7 @@ _See [Examples](examples/) for more._
 | `Dictionary::search (1 typo)` | 104.5 µs | - |
 | `Dictionary::batch_search (1,000 queries, 1 typo)` | 22.65 ms | 44.15K queries/s |
 
-See [Benchmarks](BENCHMARK.md) for more.
+See [Benchmarks](https://github.com/Isvane/fuzzies/blob/main/BENCHMARK.md) for more.
 
 ---
 
@@ -157,4 +163,4 @@ This crate uses `unsafe` in a single location:
 
 ## License
 
-This project is licensed under the [MIT license.](LICENSE)
+This project is licensed under the [MIT license.](https://github.com/Isvane/fuzzies/blob/main/LICENSE)
