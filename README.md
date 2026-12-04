@@ -23,54 +23,89 @@ _See the [Node.js README](bindings/node/README.md) for Node-specific APIs and it
 
 ## Examples
 
-### Rust
+### In-Memory Dictionary
+
+For dynamic word lists or tests, construct a `Dictionary` directly from any iterator of byte-slice-convertible keys (`&str`, `String`, `&[u8]`). Keys are sorted and deduplicated automatically:
+
+```rust, ignore
+use fuzzies::{Dictionary, DictionaryError};
+
+fn main() -> Result<(), DictionaryError> {
+    let words = vec!["apple", "banana", "cherry", "bandana"];
+    let dict = Dictionary::from_iterator(words)?;
+
+    assert_eq!(dict.len(), 4);
+    assert!(dict.contains("banana"));
+
+    // Single best suggestion (default: distance <= 1, transposition = false)
+    let top = dict.suggest("banaan")?.unwrap();
+    assert_eq!(top.key, "banana");
+    assert_eq!(top.distance, 1);
+    assert!(!top.is_exact());
+    assert!(top.similarity("banaan") > 0.8);
+
+    // Configured fuzzy search
+    let results = dict
+        .search("banaan")
+        .distance(2)
+        .transposition(true)
+        .limit(3)
+        .execute()?;
+
+    assert_eq!(results[0].key, "banana");
+    Ok(())
+}
+```
+
+### Memory-Mapped FST
+
+For large static dictionaries, compile a sorted newline-delimited UTF-8 word list into a binary `.fst` file once, then memory-map it at runtime with near-zero startup overhead:
 
 ```rust, no_run
 use fuzzies::{Dictionary, DictionaryError};
 
 fn main() -> Result<(), DictionaryError> {
-    // Prepare your raw text file (must be sorted lexicographically)
-    // Fuzzies provides a handy in-place sorter for convenience:
+    // Trim whitespace, drop empty lines, sort by UTF-8 byte order, and deduplicate in-place
     Dictionary::sort("words.txt")?;
 
-    // Build the immutable binary FST from the sorted text file
+    // Compile the sorted, deduplicated text file into an immutable binary FST
     Dictionary::build("words.txt", "words.fst")?;
 
-    // Load the dictionary (memory-mapped from disk)
+    // Memory-map the FST from disk
     let dict = Dictionary::open("words.fst")?;
 
-    // Check for exact matches instantly
+    // Exact lookup
     if dict.contains("banana") {
         println!("Exact match found!");
     }
 
-    // Quick single-suggestion lookup
-    if let Some(top_match) = dict.suggest("banaan")? {
-        println!("Best suggestion: {}", top_match.key);
-    }
-
-    // Perform a fuzzy search with custom options
-    let results = dict.search("banaan")
-        .distance(2)
-        .transposition(true) // Handles adjacent swaps (e.g., "teh" -> "the")
-        .prefix(false)       // Set to true for prefix fuzzy lookups
-        .ge("a")             // Optionally restrict search bounds (key >= "a")
-        .lt("e")             // (key < "e")
-        .limit(5)
+    // Fuzzy search with custom options and range bounds
+    let results = dict
+        .search("banaan")
+        .distance(2)         // Max edit distance (hard-capped at 2)
+        .transposition(true) // Treat adjacent swaps (e.g., "teh" -> "the") as 1 edit
+        .prefix(false)       // Set true to match keys whose prefix is within edit distance
+        .ge("a")             // Inclusive lower bound (key >= "a")
+        .lt("e")             // Exclusive upper bound (key < "e")
+        .limit(5)            // Max results to return (default: 5)
         .execute()?;
-    
+
     for result in results {
-        println!("Found: {}", result);
+        println!("{} (similarity: {:.2})", result, result.similarity("banaan"));
     }
 
-    // Batch search (multithreaded, defaults to a distance of 1)
-    let queries = vec!["aple", "baxana", "cherri"];
-    let batch_results = dict.batch_search(&queries).execute();
+    // Multithreaded batch search (powered by Rayon; supports all builder options)
+    let queries = ["aple", "baxana", "cherri"];
+    let batch_results = dict
+        .batch_search(&queries)
+        .distance(2)
+        .transposition(true)
+        .execute();
 
     for (query, result) in queries.iter().zip(batch_results) {
         match result {
-            Ok(matches) => println!("Query '{}' found {} matches", query, matches.len()),
-            Err(e) => eprintln!("Error searching for '{}': {}", query, e),
+            Ok(matches) => println!("'{}' -> {} matches", query, matches.len()),
+            Err(e) => eprintln!("Error searching '{}': {}", query, e),
         }
     }
 
@@ -78,16 +113,20 @@ fn main() -> Result<(), DictionaryError> {
 }
 ```
 
-If you don't want to manage external `.fst` files on disk, you can construct a `Dictionary` directly:
+### Embedded Binary Slice
+
+Bundle a pre-built `.fst` directly into your executable with `include_bytes!`:
 
 ```rust, ignore
-// From an embedded FST binary slice:
-static DICT_DATA: &[u8] = include_bytes!("../assets/words.fst");
-let dict = Dictionary::from_embedded(DICT_DATA)?;
+use fuzzies::{Dictionary, DictionaryError};
 
-// From an iterator of strings (automatically sorted and deduplicated):
-let words = vec!["apple", "banana", "cherry"];
-let dict = Dictionary::from_iterator(words)?;
+static DICT_DATA: &[u8] = include_bytes!("../assets/words.fst");
+
+fn main() -> Result<(), DictionaryError> {
+    let dict = Dictionary::from_embedded(DICT_DATA)?;
+    println!("Loaded {} entries", dict.len());
+    Ok(())
+}
 ```
 
 _See [Examples](examples/) for more._
