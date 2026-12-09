@@ -27,7 +27,7 @@ _See the [Node.js README](https://github.com/Isvane/fuzzies/blob/main/bindings/n
 
 For dynamic word lists or tests, construct a `Dictionary` directly from any iterator of byte-slice-convertible keys (`&str`, `String`, `&[u8]`). Keys are sorted and deduplicated automatically:
 
-```rust, ignore
+```rust, no_run
 use fuzzies::{Dictionary, DictionaryError};
 
 fn main() -> Result<(), DictionaryError> {
