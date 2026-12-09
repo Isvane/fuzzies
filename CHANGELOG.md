@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.4](https://github.com/Isvane/fuzzies/compare/fuzzies-v0.6.3...fuzzies-v0.6.4) - 2026-12-09
+
+### Added
+
+- gate mmap and batch under default features ([#101](https://github.com/Isvane/fuzzies/pull/101))
+
+### Documentation
+
+- fix links in README ([#100](https://github.com/Isvane/fuzzies/pull/100))
+- update examples section ([#99](https://github.com/Isvane/fuzzies/pull/99))
+- update README.md
+
 ## [0.6.3](https://github.com/Isvane/fuzzies/compare/fuzzies-v0.6.2...fuzzies-v0.6.3) - 2026-11-18
 
 ### Added
