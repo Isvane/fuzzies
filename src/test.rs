@@ -64,6 +64,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "batch")]
     fn test_batch_search() {
         let dict = create_test_dict(&["apple", "banana", "cherry"]);
 

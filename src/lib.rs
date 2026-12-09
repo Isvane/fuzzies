@@ -9,7 +9,11 @@ use std::path::Path;
 
 use fst::{Automaton, IntoStreamer, Set, SetBuilder, Streamer};
 use levenshtein_automata::{DFA, Distance, LevenshteinAutomatonBuilder};
+
+#[cfg(feature = "mmap")]
 use memmap2::Mmap;
+
+#[cfg(feature = "batch")]
 use rayon::prelude::*;
 
 mod test;
@@ -33,6 +37,11 @@ pub struct Dictionary {
 
 impl Dictionary {
     /// Opens a memory-mapped FST dictionary from an existing file.
+    ///
+    /// **Note:** If another process modifies or truncates the underlying file
+    /// while this [`Dictionary`] is alive, reading from it may trigger a
+    /// `SIGBUS` crash or undefined behavior.
+    #[cfg(feature = "mmap")]
     pub fn open(path: impl AsRef<Path>) -> Result<Self, DictionaryError> {
         let file = File::open(path)?;
         let mmap = unsafe { Mmap::map(&file)? };
@@ -150,6 +159,7 @@ impl Dictionary {
     }
 
     /// Executes multiple search queries concurrently.
+    #[cfg(feature = "batch")]
     pub fn batch_search<'a, 'b>(&'a self, queries: &'b [&'b str]) -> BatchSearchBuilder<'a, 'b> {
         SearchBuilder {
             dictionary: self,
@@ -295,6 +305,7 @@ pub struct SearchBuilder<'a, Q = String> {
 }
 
 /// Query builder type alias for batch searches.
+#[cfg(feature = "batch")]
 pub type BatchSearchBuilder<'a, 'b> = SearchBuilder<'a, &'b [&'b str]>;
 
 impl<'a, Q> SearchBuilder<'a, Q> {
@@ -359,6 +370,7 @@ impl<'a> SearchBuilder<'a, String> {
     }
 }
 
+#[cfg(feature = "batch")]
 impl<'a, 'b> SearchBuilder<'a, &'b [&'b str]> {
     /// Evaluates multiple search queries concurrently.
     pub fn execute(self) -> Vec<Result<Vec<SearchResult>, DictionaryError>> {
@@ -417,6 +429,7 @@ impl Ord for SearchResult {
 
 /// Underlying storage strategy for the dictionary data.
 enum DictionarySource {
+    #[cfg(feature = "mmap")]
     Mmapped(Mmap),
     Embedded(&'static [u8]),
     Owned(Vec<u8>),
@@ -425,6 +438,7 @@ enum DictionarySource {
 impl AsRef<[u8]> for DictionarySource {
     fn as_ref(&self) -> &[u8] {
         match self {
+            #[cfg(feature = "mmap")]
             DictionarySource::Mmapped(mmap) => mmap,
             DictionarySource::Embedded(slice) => slice,
             DictionarySource::Owned(vec) => vec,
